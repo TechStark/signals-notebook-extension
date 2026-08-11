@@ -7,6 +7,7 @@ A Chrome extension that adds batch label printing capabilities to Signals Notebo
 [Install from Chrome Web Store](https://chrome.google.com/webstore/detail/fiiehoaijdnnonolcjogmjhpmjjlnglp)
 
 After installation, configure your Signals Notebook host:
+
 1. Click the extension icon in Chrome toolbar
 2. Open Options
 3. Add your SNB host(s) (e.g., `your-instance.signalsresearch.revvitycloud.com`)
@@ -42,4 +43,4 @@ Design labels with a visual grid editor:
 
 ---
 
-*For development documentation, see [CONTRIBUTING.md](CONTRIBUTING.md).*
+_For development documentation, see [CONTRIBUTING.md](CONTRIBUTING.md)._
