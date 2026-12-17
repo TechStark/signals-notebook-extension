@@ -40,7 +40,13 @@ async function getGrantedMatchPatterns(config: ExtensionConfig): Promise<string[
   const matches: string[] = [];
   for (const host of config.snbHosts) {
     const pattern = hostToMatchPattern(host);
-    if (await chrome.permissions.contains({ origins: [pattern] })) matches.push(pattern);
+    if (await chrome.permissions.contains({ origins: [pattern] })) {
+      matches.push(pattern);
+    } else {
+      console.warn(
+        `[SNB Extension] Host "${host}" is configured but its permission is not granted on this browser; the content script will not run there. Grant it from the extension popup or options page.`
+      );
+    }
   }
   return matches;
 }
@@ -113,6 +119,18 @@ if (import.meta.env.DEV) {
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
+  await syncContentScriptRegistration(await getConfig());
+});
+
+// Host permissions are per-install local state and never sync with
+// chrome.storage.sync, so the granted set can change without any config
+// change — e.g. granting from the popup/options page, or revoking in
+// chrome://extensions. Re-sync registration so the content script always
+// matches the current granted set.
+chrome.permissions.onAdded.addListener(async () => {
+  await syncContentScriptRegistration(await getConfig());
+});
+chrome.permissions.onRemoved.addListener(async () => {
   await syncContentScriptRegistration(await getConfig());
 });
 

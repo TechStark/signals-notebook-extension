@@ -50,6 +50,30 @@ export function hostToMatchPattern(host: string): string {
   return `https://${host}/*`;
 }
 
+/** Checks whether a set of origins is covered by the permissions granted to the extension. */
+export type PermissionChecker = (origins: string[]) => Promise<boolean>;
+
+/** Default checker against the real chrome.permissions API. */
+export const chromePermissionChecker: PermissionChecker = (origins) =>
+  chrome.permissions.contains({ origins });
+
+/**
+ * Maps each configured host to whether its host permission is currently
+ * granted. Host permissions are per-install local state and are never
+ * synced with chrome.storage.sync, so a host can be present in the synced
+ * config yet ungranted on this browser — the content script only runs for
+ * the intersection of both.
+ */
+export async function getHostPermissionStatus(
+  hosts: string[],
+  checker: PermissionChecker
+): Promise<Record<string, boolean>> {
+  const entries = await Promise.all(
+    hosts.map(async (host) => [host, await checker([hostToMatchPattern(host)])] as const)
+  );
+  return Object.fromEntries(entries);
+}
+
 /** Retrieves the label templates from storage. */
 export async function getLabelTemplates(): Promise<LabelTemplates> {
   const stored = await chrome.storage.sync.get(TEMPLATES_KEY);

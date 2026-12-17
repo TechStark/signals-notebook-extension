@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
-import { App as AntdApp, Button, ConfigProvider, Empty, Flex, Input, List, Space, Typography } from 'antd';
-import { getConfig, isValidSnbHost, setConfig } from '@shared/config';
+import { App as AntdApp, Button, ConfigProvider, Empty, Flex, Input, List, Space, Tag, Typography } from 'antd';
+import {
+  chromePermissionChecker,
+  getConfig,
+  getHostPermissionStatus,
+  isValidSnbHost,
+  setConfig
+} from '@shared/config';
 
-function HostList({ hosts, onRemove }: { hosts: string[]; onRemove: (host: string) => void }) {
+interface HostListProps {
+  hosts: string[];
+  granted: Record<string, boolean>;
+  granting: string | null;
+  onGrant: (host: string) => void;
+  onRemove: (host: string) => void;
+}
+
+function HostList({ hosts, granted, granting, onGrant, onRemove }: HostListProps) {
   if (hosts.length === 0) return <Empty description="No hosts configured yet" />;
 
   return (
@@ -10,8 +24,31 @@ function HostList({ hosts, onRemove }: { hosts: string[]; onRemove: (host: strin
       bordered
       dataSource={hosts}
       renderItem={(host) => (
-        <List.Item actions={[<Button key="remove" danger variant="link" onClick={() => onRemove(host)}>Remove</Button>]}>
-          {host}
+        <List.Item
+          actions={[
+            ...(granted[host]
+              ? []
+              : [
+                  <Button
+                    key="grant"
+                    size="small"
+                    loading={granting === host}
+                    onClick={() => onGrant(host)}
+                  >
+                    Grant
+                  </Button>
+                ]),
+            <Button key="remove" danger variant="link" onClick={() => onRemove(host)}>
+              Remove
+            </Button>
+          ]}
+        >
+          <Flex align="center" gap={8} style={{ wordBreak: 'break-all' }}>
+            {host}
+            <Tag color={granted[host] ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>
+              {granted[host] ? 'Granted' : 'Permission missing'}
+            </Tag>
+          </Flex>
         </List.Item>
       )}
     />
@@ -66,10 +103,20 @@ function AddHostForm({ existing, onAdded }: { existing: string[]; onAdded: (host
 }
 
 function OptionsPage() {
+  const { message } = AntdApp.useApp();
   const [hosts, setHosts] = useState<string[] | null>(null);
+  const [granted, setGranted] = useState<Record<string, boolean>>({});
+  const [granting, setGranting] = useState<string | null>(null);
+
+  const refreshGranted = async (list: string[]) => {
+    setGranted(await getHostPermissionStatus(list, chromePermissionChecker));
+  };
 
   useEffect(() => {
-    void getConfig().then((config) => setHosts(config.snbHosts));
+    void getConfig().then((config) => {
+      setHosts(config.snbHosts);
+      void refreshGranted(config.snbHosts);
+    });
   }, []);
 
   if (hosts === null) return null;
@@ -77,6 +124,22 @@ function OptionsPage() {
   const persist = async (next: string[]) => {
     setHosts(next);
     await setConfig({ snbHosts: next });
+    await refreshGranted(next);
+  };
+
+  const handleGrant = async (host: string) => {
+    setGranting(host);
+    try {
+      const ok = await chrome.runtime.sendMessage({ type: 'REQUEST_HOST_PERMISSION', host });
+      if (ok) {
+        message.success(`Permission granted for ${host}. Reload open SNB tabs to apply.`);
+      } else {
+        message.error(`Permission denied for ${host} — enhancements will not run there.`);
+      }
+      await refreshGranted(hosts);
+    } finally {
+      setGranting(null);
+    }
   };
 
   return (
@@ -86,8 +149,19 @@ function OptionsPage() {
         Add the Signals Notebook hosts where enhancements should run. Use a subdomain wildcard (e.g.{' '}
         <Typography.Text code>*.signalsresearch.revvitycloud.com</Typography.Text>) to cover every instance under one domain.
       </Typography.Paragraph>
+      <Typography.Paragraph type="secondary">
+        The host list syncs across browsers via your Google account, but host permissions are
+        granted per browser and never sync — a host added on another browser still needs a
+        one-time grant here.
+      </Typography.Paragraph>
       <AddHostForm existing={hosts} onAdded={(host) => void persist([...hosts, host])} />
-      <HostList hosts={hosts} onRemove={(host) => void persist(hosts.filter((h) => h !== host))} />
+      <HostList
+        hosts={hosts}
+        granted={granted}
+        granting={granting}
+        onGrant={(host) => void handleGrant(host)}
+        onRemove={(host) => void persist(hosts.filter((h) => h !== host))}
+      />
     </Flex>
   );
 }
