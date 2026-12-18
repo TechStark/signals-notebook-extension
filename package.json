@@ -1,6 +1,6 @@
 {
   "name": "signals-notebook-extension",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Chrome extension providing enhanced features for Signals Notebook",
   "private": true,
   "type": "module",
