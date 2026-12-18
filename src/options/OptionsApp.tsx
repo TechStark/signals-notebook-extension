@@ -26,28 +26,35 @@ function HostList({ hosts, granted, granting, onGrant, onRemove }: HostListProps
       renderItem={(host) => (
         <List.Item
           actions={[
-            ...(granted[host]
-              ? []
-              : [
-                  <Button
-                    key="grant"
-                    size="small"
-                    loading={granting === host}
-                    onClick={() => onGrant(host)}
-                  >
-                    Grant
-                  </Button>
-                ]),
             <Button key="remove" danger variant="link" onClick={() => onRemove(host)}>
               Remove
             </Button>
           ]}
         >
-          <Flex align="center" gap={8} style={{ wordBreak: 'break-all' }}>
-            {host}
-            <Tag color={granted[host] ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>
-              {granted[host] ? 'Granted' : 'Permission missing'}
-            </Tag>
+          <Flex
+            align="center"
+            justify="space-between"
+            gap={12}
+            style={{ width: '100%' }}
+          >
+            <Typography.Text style={{ wordBreak: 'break-all' }}>{host}</Typography.Text>
+            <Space size={8} style={{ flexShrink: 0 }}>
+              <Tag
+                color={granted[host] ? 'success' : 'warning'}
+                style={{ marginInlineEnd: 0 }}
+              >
+                {granted[host] ? 'Granted' : 'Permission missing'}
+              </Tag>
+              {!granted[host] && (
+                <Button
+                  size="small"
+                  loading={granting === host}
+                  onClick={() => onGrant(host)}
+                >
+                  Grant
+                </Button>
+              )}
+            </Space>
           </Flex>
         </List.Item>
       )}
@@ -143,7 +150,7 @@ function OptionsPage() {
   };
 
   return (
-    <Flex vertical gap="middle" style={{ maxWidth: 480, margin: '40px auto' }}>
+    <Flex vertical gap="middle" style={{ maxWidth: 720, margin: '40px auto' }}>
       <Typography.Title level={3}>Signals Notebook Extension</Typography.Title>
       <Typography.Paragraph type="secondary">
         Add the Signals Notebook hosts where enhancements should run. Use a subdomain wildcard (e.g.{' '}
